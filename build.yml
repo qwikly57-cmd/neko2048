@@ -1,0 +1,40 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm install
+      - run: npx cap add android
+      - name: Phone portrait lock (tablet stays free)
+        run: |
+          cat > android/app/src/main/java/com/neko/game2048/MainActivity.java <<'EOF'
+          package com.neko.game2048;
+          import android.content.pm.ActivityInfo;
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              if (getResources().getConfiguration().smallestScreenWidthDp < 600) {
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+              }
+            }
+          }
+          EOF
+      - name: Install app icon
+        run: cp -r icons/res/* android/app/src/main/res/
+      - run: npx cap sync android
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Neko2048-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
